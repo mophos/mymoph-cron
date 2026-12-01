@@ -46,7 +46,7 @@ publicContentSync.runOnce();
 // });
 
 //every 10 minutes : ข้อมูลสาธารณะจาก MyMOPH Public API → public_content (อ่านโดย mymoph-api /public-content)
-// resource ทั้งหมด (ข่าว อัลบั้ม หน้าเว็บ ดาวน์โหลด คู่มือ สาระน่ารู้ FAQ carousel เวอร์ชันแอป ติดต่อเรา) อยู่ใน SOURCES ของ public-content-sync.js
+// resource ทั้งหมด (ข่าว อัลบั้ม หน้าเว็บ ดาวน์โหลด คู่มือ สาระน่ารู้ ลิงก์ภายนอก FAQ carousel เวอร์ชันแอป ติดต่อเรา) อยู่ใน SOURCES ของ public-content-sync.js
 cron.schedule('*/10 * * * *', () => {
     publicContentSync.runOnce();
 });

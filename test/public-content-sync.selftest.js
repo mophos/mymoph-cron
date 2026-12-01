@@ -39,6 +39,7 @@ const news = (n, updatedAt, title) => ({
 const detailOf = (item, html) => Object.assign({}, item, { description: null, author: 'admin', coverAlt: '', contentHtml: html || `<p>${item.title}</p><img src="${MEDIA}/body.webp">` });
 const guide = (n) => ({ id: `guide-${n}`, slug: `guide-${n}`, title: `คู่มือ ${n}`, excerpt: null, category: { name: 'แอป', slug: 'app' }, coverUrl: null, url: `https://mymoph.moph.go.th/guides/guide-${n}` });
 const article = (n, updatedAt) => ({ id: `0193a000-0000-7000-8000-00000000000${n}`, slug: `0193a000-0000-7000-8000-00000000000${n}`, number: n, title: `สาระน่ารู้ ${n}`, excerpt: 'สิทธิและสวัสดิการ', coverUrl: `${MEDIA}/art-${n}.webp`, coverLargeUrl: `${MEDIA}/art-${n}-l.webp`, publishedAt: '2026-11-01T02:00:00.000Z', updatedAt });
+const appLink = (n, platform) => ({ id: `link-${n}`, title: `ลิงก์ ${n}`, iconUrl: `${MEDIA}/icon-${n}.webp`, linkUrl: n === 1 ? 'mymoph://benefits' : 'https://example.com', platform, newUntil: null, startAt: null, endAt: null });
 const carousel = (n, platform) => ({ id: `car-${n}`, title: `สไลด์ ${n}`, imageUrl: `${MEDIA}/car-${n}.webp`, mobileImageUrl: null, thumbnailUrl: `${MEDIA}/car-${n}-t.webp`, width: 1200, height: 400, linkUrl: null, openInNewTab: false, platform, startAt: null, endAt: null });
 const release = (n, platform, version) => ({ id: `rel-${n}`, version, platform, releaseDate: '2026-11-01', isMandatory: false, notesHtml: '<p>แก้ไข</p>', notesText: 'แก้ไข' });
 
@@ -70,7 +71,9 @@ up.lists['/carousels?place=app'] = [carousel(2, 'all')];
 ['ios', 'android', 'huawei'].forEach((p) => {
   up.lists[`/carousels?place=app&platform=${p}`] = [carousel(2, 'all'), carousel(`3${p}`, p)];
   up.lists[`/releases?platform=${p}`] = [release(`${p}-1`, p, '3.1.0')];
+  up.lists[`/app-links?platform=${p}`] = [appLink(1, 'all')];
 });
+up.lists['/app-links'] = [appLink(1, 'all'), appLink(2, 'ios')];
 up.contact = { title: 'ติดต่อเรา', contentHtml: '<p>โทร 📞</p>', address: 'ถนนติวานนท์', phone: '02-590-1000', email: 'mymoph@moph.go.th', mapLat: 13.85, mapLng: 100.52, mapZoom: 16, mapUrl: 'https://www.openstreetmap.org/?mlat=13.85', url: 'https://mymoph.moph.go.th/contact' };
 up.lists['/releases'] = [release('ios-1', 'ios', '3.1.0'), release('android-1', 'android', '3.1.0')];
 
@@ -165,6 +168,8 @@ const run = async () => {
   assert.deepStrictEqual(art.map((x) => [x.slug, x.is_active]), [[article(1).slug, 1]], 'article : slug = รหัสบทความ');
   assert.ok(art[0].detail_json && art[0].detail_etag === '"a1"', 'article มีรายละเอียด');
   assert.strictEqual(JSON.parse(art[0].summary_json).number, 1, 'article เก็บเลขที่บทความ');
+  assert.deepStrictEqual((await rows('app-link')).map((x) => x.item_id), ['link-1', 'link-2'], 'app-link ทุกแพลตฟอร์ม');
+  assert.deepStrictEqual((await rows('app-link:ios')).map((x) => x.item_id), ['link-1'], 'app-link แยกแพลตฟอร์ม');
   const contact = await rows('contact');
   assert.deepStrictEqual(contact.map((x) => [x.item_id, x.slug, x.is_active]), [['contact', 'contact', 1]], 'ข้อมูลติดต่อ = แถวเดียว');
   assert.strictEqual(JSON.parse(contact[0].summary_json).contentHtml, '<p>โทร 📞</p>');

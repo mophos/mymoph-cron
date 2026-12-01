@@ -44,6 +44,9 @@ const SOURCES = [
   { resource: 'carousel:web', path: '/carousels', query: { place: 'web' }, allowEmpty: true },
   { resource: 'carousel:app', path: '/carousels', query: { place: 'app' }, allowEmpty: true },
   ...PLATFORMS.map((p) => ({ resource: `carousel:app:${p}`, path: '/carousels', query: { place: 'app', platform: p }, allowEmpty: true })),
+  // ลิงก์ภายนอกในแอป (ไอคอน + ลิงก์) : แยกตามแพลตฟอร์มแบบ carousel ; ต้องให้ API key มี scope app-link:read
+  { resource: 'app-link', path: '/app-links', allowEmpty: true },
+  ...PLATFORMS.map((p) => ({ resource: `app-link:${p}`, path: '/app-links', query: { platform: p }, allowEmpty: true })),
   { resource: 'release', path: '/releases' },
   ...PLATFORMS.map((p) => ({ resource: `release:${p}`, path: '/releases', query: { platform: p }, allowEmpty: true, keepMeta: true })),
   // ข้อมูลหน้า "ติดต่อเรา" (ไม่ใช่รายการ) : เก็บเป็นแถวเดียว item_id = slug = 'contact'
