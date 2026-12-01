@@ -37,6 +37,8 @@ const SOURCES = [
   { resource: 'page', path: '/pages', detail: true },
   { resource: 'download', path: '/downloads', detail: true },
   { resource: 'guide', path: '/guides', detail: true },
+  // สาระน่ารู้ (บทความในแอป) : slug = รหัสบทความ ; ต้องให้ API key มี scope article:read
+  { resource: 'article', path: '/articles', detail: true },
   { resource: 'faq', path: '/faq' },
   { resource: 'faq:featured', path: '/faq', query: { featured: 'true' }, allowEmpty: true },
   { resource: 'carousel:web', path: '/carousels', query: { place: 'web' }, allowEmpty: true },

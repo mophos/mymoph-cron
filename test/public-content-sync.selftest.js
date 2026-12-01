@@ -38,6 +38,7 @@ const news = (n, updatedAt, title) => ({
 });
 const detailOf = (item, html) => Object.assign({}, item, { description: null, author: 'admin', coverAlt: '', contentHtml: html || `<p>${item.title}</p><img src="${MEDIA}/body.webp">` });
 const guide = (n) => ({ id: `guide-${n}`, slug: `guide-${n}`, title: `คู่มือ ${n}`, excerpt: null, category: { name: 'แอป', slug: 'app' }, coverUrl: null, url: `https://mymoph.moph.go.th/guides/guide-${n}` });
+const article = (n, updatedAt) => ({ id: `0193a000-0000-7000-8000-00000000000${n}`, slug: `0193a000-0000-7000-8000-00000000000${n}`, number: n, title: `สาระน่ารู้ ${n}`, excerpt: 'สิทธิและสวัสดิการ', coverUrl: `${MEDIA}/art-${n}.webp`, coverLargeUrl: `${MEDIA}/art-${n}-l.webp`, publishedAt: '2026-11-01T02:00:00.000Z', updatedAt });
 const carousel = (n, platform) => ({ id: `car-${n}`, title: `สไลด์ ${n}`, imageUrl: `${MEDIA}/car-${n}.webp`, mobileImageUrl: null, thumbnailUrl: `${MEDIA}/car-${n}-t.webp`, width: 1200, height: 400, linkUrl: null, openInNewTab: false, platform, startAt: null, endAt: null });
 const release = (n, platform, version) => ({ id: `rel-${n}`, version, platform, releaseDate: '2026-11-01', isMandatory: false, notesHtml: '<p>แก้ไข</p>', notesText: 'แก้ไข' });
 
@@ -59,6 +60,8 @@ function setNews(items, html) {
 setNews([news(1, '2026-11-01T03:00:00.000Z', 'เปิดตัว MyMOPH 🎉'), news(2, '2026-11-01T03:00:00.000Z'), news(3, '2026-11-01T03:00:00.000Z')]);
 up.lists['/guides'] = [guide(1)];
 up.details['/guides'] = { 'guide-1': { etag: '"g1"', data: detailOf(guide(1)) } };
+up.lists['/articles'] = [article(1, '2026-11-01T03:00:00.000Z')];
+up.details['/articles'] = { [article(1).slug]: { etag: '"a1"', data: Object.assign({}, article(1, '2026-11-01T03:00:00.000Z'), { coverAlt: '', contentHtml: `<p>สิทธิ</p><img src="${MEDIA}/body.webp">` }) } };
 ['/albums', '/pages', '/downloads'].forEach((p) => { up.lists[p] = []; up.details[p] = {}; });
 up.lists['/faq'] = [{ id: 'faq-1', question: 'ลืมรหัสผ่าน?', answerHtml: '<p>รีเซ็ต</p>', category: null }, { id: 'faq-2', question: 'ติดต่อ?', answerHtml: '<p>โทร</p>', category: null }];
 up.lists['/faq?featured=true'] = [up.lists['/faq'][1]];
@@ -158,6 +161,10 @@ const run = async () => {
   assert.deepStrictEqual(JSON.parse(relIos.meta_json), { latestVersion: '3.1.0', minimumVersion: '3.0.0' }, 'meta ของ release เก็บโดยตัด paging/fields');
   assert.strictEqual((await state('news')).meta_json, null);
   assert.strictEqual((await state('news')).last_status, 'ok');
+  const art = await rows('article');
+  assert.deepStrictEqual(art.map((x) => [x.slug, x.is_active]), [[article(1).slug, 1]], 'article : slug = รหัสบทความ');
+  assert.ok(art[0].detail_json && art[0].detail_etag === '"a1"', 'article มีรายละเอียด');
+  assert.strictEqual(JSON.parse(art[0].summary_json).number, 1, 'article เก็บเลขที่บทความ');
   const contact = await rows('contact');
   assert.deepStrictEqual(contact.map((x) => [x.item_id, x.slug, x.is_active]), [['contact', 'contact', 1]], 'ข้อมูลติดต่อ = แถวเดียว');
   assert.strictEqual(JSON.parse(contact[0].summary_json).contentHtml, '<p>โทร 📞</p>');
