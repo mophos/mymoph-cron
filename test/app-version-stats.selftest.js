@@ -42,7 +42,19 @@ const stats = async () => {
 const run = async () => {
   const logs = [];
   const waits = [];
-  const job = createAppVersionStats({ db, log: (event, data) => logs.push([event, data]), sleep: async (ms) => { waits.push(ms); } });
+  const sent = [];
+  const replies = []; // คำตอบของเว็บจำลองตามลำดับ ; หมดแล้วตอบสำเร็จ
+  const http = {
+    request: async (req) => {
+      sent.push(req);
+      const reply = replies.shift();
+      if (reply instanceof Error) throw reply;
+      return reply || { status: 200, data: { ok: true, days: req.data.days.length, rows: req.data.days.reduce((sum, d) => sum + d.rows.length, 0) } };
+    },
+  };
+  const KEY = 'mph_selftest_key';
+  const base = { db, http, log: (event, data) => logs.push([event, data]), sleep: async (ms) => { waits.push(ms); } };
+  const job = createAppVersionStats(Object.assign({ env: { MYMOPH_PUBLIC_API_KEY: KEY, MYMOPH_PUBLIC_API_BASE_URL: 'http://web.test/api/v1/public/' } }, base));
 
   await db.raw('DROP TABLE IF EXISTS app_version_stats; DROP TABLE IF EXISTS devices;');
   await db.raw(`CREATE TABLE devices (device_id VARCHAR(50), cid VARCHAR(13), os VARCHAR(20) NULL, app_version VARCHAR(50) NULL,
@@ -90,6 +102,39 @@ const run = async () => {
   const again = Object.assign({}, expected, { 'ios 2.0.2': [1, 2, 2], 'android 2.1.0': [1, 1, 1], 'ios 1.0.0': [9, 9, 9] });
   delete again['other 2.0.2'];
   assert.deepStrictEqual(await stats(), again);
+
+  // ส่งไปเว็บ : ทุกวันที่มีใน 31 วัน (วันที่เก่ากว่านั้นไม่ส่ง) พร้อมเวลาที่ตีความได้ไม่ขึ้นกับ timezone
+  await db.raw("INSERT INTO app_version_stats VALUES (CURDATE() - INTERVAL 30 DAY, 'ios', '1.0.0', 1, 1, 1, NOW()), (CURDATE() - INTERVAL 31 DAY, 'ios', '1.0.0', 1, 1, 1, NOW())");
+  sent.length = 0;
+  await job.runOnce();
+  assert.strictEqual(sent.length, 1);
+  assert.strictEqual(sent[0].url, 'http://web.test/api/v1/public/app-version-stats');
+  assert.strictEqual(sent[0].headers['X-API-Key'], KEY);
+  const pushed = sent[0].data.days;
+  assert.strictEqual(pushed.length, 3);
+  assert.strictEqual(pushed[2].date, clock.today);
+  assert.ok(Math.abs(Date.parse(pushed[2].capturedAt) - Date.now()) < 60 * 1000);
+  assert.deepStrictEqual(pushed[2].rows.find((r) => r.platform === 'ios'), { platform: 'ios', version: '2.0.2', usersToday: 1, users7d: 2, users30d: 2 });
+  assert.deepStrictEqual(logs[logs.length - 1], ['APP_VERSION_PUSH_OK', { days: 3, rows: 7 }]);
+  // key ไม่มีสิทธิ์ : ไม่ลองซ้ำ ; เน็ตหลุด / เว็บล้ม : ลองใหม่ ; ยอดในตารางไม่กระทบ
+  replies.push({ status: 403, data: { error: { code: 'insufficient_scope', message: 'x' } } });
+  sent.length = 0;
+  assert.ok((await job.runOnce()).rows);
+  assert.strictEqual(sent.length, 1);
+  assert.strictEqual(logs[logs.length - 1][1].code, 'insufficient_scope');
+  replies.push(Object.assign(new Error('x'), { code: 'ECONNREFUSED' }), { status: 502, data: '<html>' });
+  sent.length = 0;
+  await job.runOnce();
+  assert.strictEqual(sent.length, 3);
+  assert.deepStrictEqual(waits, [60000, 60000]);
+  assert.strictEqual(logs[logs.length - 1][0], 'APP_VERSION_PUSH_OK');
+  waits.length = 0;
+  // ไม่ได้ตั้ง key : เก็บยอดตามปกติ ไม่ส่ง
+  sent.length = 0;
+  assert.ok((await createAppVersionStats(Object.assign({ env: {} }, base)).runOnce()).rows);
+  assert.strictEqual(sent.length, 0);
+  assert.ok(!JSON.stringify(logs).includes(KEY));
+  await db.raw('DELETE FROM app_version_stats WHERE stat_date < CURDATE() - INTERVAL 1 DAY');
 
   // เขียนไม่สำเร็จ : ยอดเดิมยังอยู่ (transaction) และลองใหม่ครบ 3 ครั้ง
   await db.raw("CREATE TRIGGER app_version_stats_fail BEFORE INSERT ON app_version_stats FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'selftest'");
