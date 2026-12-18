@@ -16,6 +16,8 @@ const db = require('knex')({
 
 const { createPublicContentSync } = require('./public-content-sync');
 const publicContentSync = createPublicContentSync({ db });
+const { createAppVersionStats } = require('./app-version-stats');
+const appVersionStats = createAppVersionStats({ db });
 
 var isLoopFirewall = false
 // first time on start service
@@ -24,6 +26,7 @@ var isLoopFirewall = false
 // updateFirewall203_157_4_235();
 // updateAppSlideImage();
 publicContentSync.runOnce();
+appVersionStats.runOnce();
 
 //every 5 sec
 // cron.schedule('*/5 * * * * *', () => {
@@ -50,6 +53,12 @@ publicContentSync.runOnce();
 cron.schedule('*/10 * * * *', () => {
     publicContentSync.runOnce();
 });
+
+//every day 23:55 (เวลาไทย) : สรุปยอดผู้ใช้แยกตามเวอร์ชันแอป devices → app_version_stats
+// ต้องก่อนเที่ยงคืน (ดูเหตุผลใน app-version-stats.js) ; ยอดจากรอบตอนสตาร์ทถูกแทนที่ด้วยรอบนี้
+cron.schedule('55 23 * * *', () => {
+    appVersionStats.runOnce();
+}, { timezone: 'Asia/Bangkok' });
 
 
 async function getRSSPH() {
